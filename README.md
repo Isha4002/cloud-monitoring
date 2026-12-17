@@ -1,125 +1,307 @@
-# Cloud Infrastructure Monitoring & Alerting
+# Cloud Infrastructure Monitoring & Alerting System
 
-A beginner-friendly DevOps portfolio project demonstrating containerized deployment, metrics collection, dashboards, and basic alert rules.
+A containerized DevOps monitoring project built using Docker, Prometheus, Grafana, Python, Flask, and Node Exporter. The system collects application and infrastructure metrics, visualizes performance through interactive dashboards, and detects service failures using Prometheus alerting rules.
 
-## Architecture
+## Key Features
 
-- **Flask demo API** exposes `/health` and Prometheus metrics at `/metrics`.
-- **Prometheus** scrapes the API and Node Exporter every 5 seconds.
-- **Grafana** is provisioned with a Prometheus data source and a starter dashboard.
-- **Node Exporter** exposes host-level metrics available to its container.
+- Containerized application deployment using Docker.
+- Multi-container orchestration using Docker Compose.
+- Application metrics collection using Prometheus.
+- Infrastructure monitoring using Node Exporter.
+- Real-time monitoring dashboards using Grafana.
+- HTTP request rate and response latency monitoring.
+- Application health checks.
+- Automated alert detection for application downtime.
+- Incident simulation and service recovery testing.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python & Flask | Demo application and metrics endpoint |
+| Docker | Application containerization |
+| Docker Compose | Multi-container orchestration |
+| Prometheus | Metrics collection and alert evaluation |
+| Grafana | Monitoring dashboards and visualization |
+| Node Exporter | System metrics collection |
+
+## System Architecture
+
+The project consists of four main services:
+
+1. **Flask Demo API:** Exposes application endpoints and Prometheus metrics.
+2. **Prometheus:** Scrapes metrics from the Flask application and Node Exporter every 5 seconds.
+3. **Grafana:** Visualizes collected metrics through a provisioned monitoring dashboard.
+4. **Node Exporter:** Exposes system metrics accessible from its container environment.
+
+### Monitoring Workflow
+
+- Flask Application → Prometheus → Grafana
+- Node Exporter → Prometheus → Grafana
+
+Prometheus also evaluates alerting rules to detect application downtime.
+
+## Project Structure
+
+```text
+cloud-monitoring/
+│
+├── app/
+│   ├── app.py
+│   ├── requirements.txt
+│   └── Dockerfile
+│
+├── prometheus/
+│   ├── prometheus.yml
+│   └── alert.rules.yml
+│
+├── grafana/
+│   ├── provisioning/
+│   │   ├── datasources/
+│   │   │   └── prometheus.yml
+│   │   └── dashboards/
+│   │       └── dashboard.yml
+│   └── dashboards/
+│       └── cloud-monitoring.json
+│
+├── docker-compose.yml
+├── .gitignore
+└── README.md
+```
 
 ## Prerequisites
 
-- Docker Desktop installed and running (Windows users: use the Linux containers engine).
-- Docker Compose v2 (`docker compose version`).
-- A web browser.
+- Docker Desktop
+- Docker Compose V2
+- Git
+- VS Code (recommended)
+- A modern web browser
 
-## Run on Windows (PowerShell)
+For Windows, ensure Docker Desktop is running with the Linux containers engine.
 
-Open this folder in VS Code, then open Terminal > New Terminal. Confirm the terminal is in the project root (the folder containing `docker-compose.yml`).
+## Getting Started
 
-```powershell
-docker --version
-docker compose version
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Isha4002/cloud-monitoring.git
+cd cloud-monitoring
+```
+
+### 2. Start the Services
+
+```bash
 docker compose up --build -d
+```
+
+### 3. Verify Running Containers
+
+```bash
 docker compose ps
 ```
 
-Open these URLs:
+All four services should show as running.
 
-- Demo API: http://localhost:5000
-- API health: http://localhost:5000/health
-- Prometheus: http://localhost:9090
-- Grafana: http://localhost:3000 (username `admin`, password `admin123`)
+### 4. Access the Applications
 
-In Grafana, open **Dashboards** → **Cloud Monitoring Demo**. The Prometheus data source and dashboard are provisioned automatically.
+| Service | URL |
+|---|---|
+| Flask API | http://localhost:5000 |
+| API Health Check | http://localhost:5000/health |
+| Prometheus | http://localhost:9090 |
+| Prometheus Targets | http://localhost:9090/targets |
+| Prometheus Alerts | http://localhost:9090/alerts |
+| Grafana | http://localhost:3000 |
 
-## Generate sample traffic
+**Grafana Login**
 
-Open a second PowerShell terminal and run:
+- Username: `admin`
+- Password: `admin123`
+
+Navigate to **Dashboards → Cloud Monitoring Demo**.
+
+The Prometheus data source and dashboard are provisioned automatically.
+
+## Generating Application Traffic
+
+To generate sample application traffic, execute the following PowerShell command:
 
 ```powershell
-1..30 | ForEach-Object { Invoke-WebRequest http://localhost:5000/work | Out-Null }
+1..50 | ForEach-Object {
+    Invoke-WebRequest -UseBasicParsing http://localhost:5000/work | Out-Null
+    Start-Sleep -Milliseconds 500
+}
 ```
 
-Refresh the Grafana dashboard. Metrics can take a few seconds to appear.
+The generated traffic helps populate the monitoring dashboard.
 
-## Verify metrics
+## Metrics & Monitoring
 
-Open http://localhost:5000/metrics and look for metrics beginning with `demo_`.
+Prometheus collects the following application metrics:
 
-In Prometheus, open **Status → Targets** or visit http://localhost:9090/targets. The `demo-api` and `node-exporter` targets should show as UP.
+- `demo_http_requests_total` – Total HTTP requests.
+- `demo_http_request_duration_seconds` – HTTP request duration histogram.
+- `demo_simulated_load_percent` – Simulated application load.
 
-## Test an incident (API unavailable)
+Node Exporter provides system metrics such as CPU and memory information available within its monitoring environment.
 
-Stop the API:
+### Example PromQL Query: HTTP Request Rate
+
+```promql
+sum(rate(demo_http_requests_total[1m]))
+```
+
+### Example PromQL Query: 95th Percentile Latency
+
+```promql
+histogram_quantile(
+  0.95,
+  sum(rate(demo_http_request_duration_seconds_bucket[5m])) by (le)
+)
+```
+
+### Example PromQL Query: API Availability
+
+```promql
+up{job="demo-api"}
+```
+
+A value of `1` indicates that Prometheus can scrape the target successfully. A value of `0` indicates a failed scrape.
+
+## Incident Simulation & Alerting
+
+The project includes a Prometheus alert rule to detect application downtime.
+
+**Alert: DemoApiTargetDown**
+
+- Condition: `up{job="demo-api"} == 0`
+- Evaluation wait: 15 seconds
+- Severity: Critical
+
+### Simulating an Application Failure
+
+Stop the Flask application:
 
 ```powershell
 docker compose stop demo-api
 ```
 
-After the configured 15-second alert window, Prometheus should show `DemoApiTargetDown` as firing at http://localhost:9090/alerts.
+Wait for the configured alert duration.
 
-Recover it:
+Check the Prometheus Alerts page:
+
+http://localhost:9090/alerts
+
+The `DemoApiTargetDown` alert should transition to FIRING.
+
+### Recovering the Application
+
+Restart the service:
 
 ```powershell
 docker compose start demo-api
 ```
 
-This demonstrates detection of an unavailable service. Prometheus evaluates the alert; this starter project does not send email/SMS notifications.
+Verify recovery:
 
-## Useful Docker commands
+http://localhost:9090/targets
+
+The API target should return to UP.
+
+This demonstrates basic service failure detection, alert evaluation, troubleshooting, and recovery.
+
+**Note:** Prometheus evaluates the alert rules, but this project does not currently configure external email or SMS notifications.
+
+## Useful Docker Commands
+
+View running containers:
+
+```powershell
+docker compose ps
+```
+
+View all service logs:
 
 ```powershell
 docker compose logs -f
+```
+
+View Prometheus logs:
+
+```powershell
 docker compose logs -f prometheus
+```
+
+View Grafana logs:
+
+```powershell
 docker compose logs -f grafana
+```
+
+Restart services:
+
+```powershell
 docker compose restart
+```
+
+Stop and remove containers:
+
+```powershell
 docker compose down
 ```
 
-To remove containers and the named data volumes (this deletes stored Prometheus/Grafana data):
+Remove containers and stored volumes:
 
 ```powershell
 docker compose down -v
 ```
 
+**Warning:** The last command deletes the named Prometheus and Grafana data volumes.
+
 ## Troubleshooting
 
-- **Docker daemon error:** Start Docker Desktop and wait until its engine is running.
-- **Port already in use:** Stop the application using port 3000, 5000, 9090, or 9100, or change the host-side port mapping in `docker-compose.yml`.
-- **Dashboard has no data:** Check `docker compose ps`, then `docker compose logs prometheus`; verify targets at `/targets`.
-- **Grafana login:** Use the starter credentials above. Change them before exposing this service beyond your own machine.
-- **Windows host metrics:** Node Exporter in this Compose file may report container/VM metrics rather than every Windows host metric. This is expected in a Docker Desktop environment.
+| Issue | Possible Solution |
+|---|---|
+| Docker daemon unavailable | Start Docker Desktop |
+| Port already in use | Check ports 3000, 5000, 9090 and 9100 |
+| Grafana dashboard shows no data | Verify Prometheus targets and data source |
+| Prometheus target is DOWN | Check application container logs |
+| Grafana login failure | Verify the configured credentials |
+| Windows system metrics differ | Node Exporter may report Docker Desktop VM/container metrics rather than all Windows host metrics |
 
-## Project structure
+Useful diagnostic command:
 
-```text
-cloud-monitoring-devops-project/
-├── app/
-│   ├── app.py
-│   ├── requirements.txt
-│   └── Dockerfile
-├── prometheus/
-│   ├── prometheus.yml
-│   └── alert.rules.yml
-├── grafana/
-│   ├── provisioning/
-│   │   ├── datasources/prometheus.yml
-│   │   └── dashboards/dashboard.yml
-│   └── dashboards/cloud-monitoring.json
-├── docker-compose.yml
-└── README.md
+```powershell
+docker compose logs -f
 ```
 
-## What to explain in an interview
+## Key DevOps Concepts Demonstrated
 
-1. Why Docker Compose is useful for running multiple services together.
-2. How Prometheus scrapes metrics from an HTTP metrics endpoint.
-3. Why Grafana uses Prometheus as a data source.
-4. What Node Exporter exposes and why it is used.
-5. How the `up` metric helps detect a scrape target that is unavailable.
+- Containerization and orchestration
+- Infrastructure monitoring
+- Metrics collection and visualization
+- Prometheus Query Language (PromQL)
+- Application health monitoring
+- Alert rules and failure detection
+- Incident simulation and recovery
+- Docker networking and service communication
+- Monitoring configuration through provisioning
+
+## Future Improvements
+
+- Configure email or messaging-based alert notifications.
+- Add centralized logging using the ELK Stack.
+- Introduce CI/CD automation using GitHub Actions.
+- Deploy the monitoring stack to AWS.
+- Add secure credentials and production-ready configurations.
+
+---
+
+**Author:** Isha Pal
+
+**GitHub:** https://github.com/Isha4002
+
+**Project:** Cloud Infrastructure Monitoring & Alerting System
 6. How you tested an incident by stopping and restarting the API.
 
 ## Important

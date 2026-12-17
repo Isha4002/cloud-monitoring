@@ -1,0 +1,20 @@
+groups:
+  - name: demo-alerts
+    rules:
+      - alert: DemoApiTargetDown
+        expr: up{job="demo-api"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Demo API target is down"
+          description: "Prometheus has been unable to scrape the demo API for 15 seconds."
+
+      - alert: HighSimulatedLoad
+        expr: demo_simulated_load_percent > 80
+        for: 20s
+        labels:
+          severity: warning
+        annotations:
+          summary: "High simulated application load"
+          description: "The demo API reported simulated load above 80% for 20 seconds."
